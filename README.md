@@ -52,7 +52,7 @@ If you want, the releases can also let you run them in executable form. (soon)
 
 `rfunc` - Runs a function.
 
-`var` - Defines a variable.
+`vardef` - Defines a variable.
 
 `rvar` - Removes a variable from the program.
 

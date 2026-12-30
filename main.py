@@ -18,6 +18,21 @@ libs = []
 dirlibs = []
 lists = {}
 out = ""
+
+block_openers = {"if=", "if!=", "frvr", "func", "try"}
+
+def find_matching_end(code, start):
+    depth = 1
+    for i in range(start + 1, len(code)):
+        keyword = s(code[i])[0]
+        if keyword in block_openers:
+            depth += 1
+        elif keyword == "end":
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(code)
+
 def read(code):
     global rufc
     global trying
@@ -29,12 +44,11 @@ def read(code):
     out = ""
     typel = ""
     i = 0
+    loop_start = None
+    break_loop = False
     while i < len(code):
         line = str(code[i])
-        try:
-            end = code.index("end(", i)
-        except:
-            end = len(code)
+        end = find_matching_end(code, i)
         if s(line)[0] == "prt":
             full = ""
             for thingie in s(line)[1].split():
@@ -135,6 +149,7 @@ def read(code):
                 i = end
         elif s(line)[0] == "frvr":
             start = i
+            loop_start = i
             typel = "loopf"
         # elif s(line)[0] == "rpt":
         #     start = i
@@ -142,8 +157,14 @@ def read(code):
         #     times = s(line)[1]
         elif s(line)[0] == "brk":
             typel = "brk"
+            break_loop = True
         elif s(line)[0] == "end":
             end = i
+            if break_loop and loop_start is not None:
+                i = find_matching_end(code, loop_start) + 1
+                break_loop = False
+                typel = ""
+                continue
             if typel == 'loopf':
                 i = start
                 continue
@@ -388,7 +409,7 @@ if len(sys.argv) > 1:
     input("Press Enter to continue . . . ")
 else:
     b = []
-    print("Pur Interpreter 2.3 on " + str(os.name))
+    print("Pur Interpreter 2.5 on " + str(os.name))
     while True:
         a = input(": ")
         if a.lower() == "run":
