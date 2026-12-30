@@ -1,1 +1,103 @@
-prt(Oops, it doesn't look like this exists!
+## Rule 110 Cellular Automaton (Turing-Completeness Proof for Pur)
+## Tape width = 15 cells, runs 15 generations
+
+vardef(width(15.0
+vardef(gens(15.0
+vardef(g(0.0
+
+## Initialize tape: [0,0,0,0,0,0,0,1,0,0,0,0,0,0,0]
+mli(tape
+vardef(idx(0.0
+frvr(
+    if=(idx(width(done_init
+        brk(
+    end(
+    vardef(cell(0
+    if=(idx(7.0(is_mid
+        vardef(cell(1
+    end(
+    ali(tape(cell
+    add(idx(1(idx
+end(
+
+## Main generation loop
+frvr(
+    if=(g(gens(done_all
+        quit(Turing Test Complete!(0
+    end(
+
+    ## Print current generation tape
+    vardef(idx(0.0
+    vardef(row_str(|
+    frvr(
+        if=(idx(width(done_print
+            brk(
+        end(
+        gli(tape(idx(val
+        if=(val(1(is_one
+            prt(#
+        end(
+        if=(val(0(is_zero
+            prt(.
+        end(
+        add(idx(1(idx
+    end(
+    prt(--- Next Gen ---
+
+    ## Compute next generation into next_tape
+    mli(next_tape
+    vardef(idx(0.0
+    frvr(
+        if=(idx(width(done_calc
+            brk(
+        end(
+
+        ## Get Left neighbor (wrap around at 0)
+        sub(idx(1(l_idx
+        if=(idx(0.0(wrap_l
+            sub(width(1(l_idx
+        end(
+        gli(tape(l_idx(L
+
+        ## Get Center cell
+        gli(tape(idx(C
+
+        ## Get Right neighbor (wrap around at width-1)
+        add(idx(1(r_idx
+        if=(r_idx(width(wrap_r
+            vardef(r_idx(0.0
+        end(
+        gli(tape(r_idx(R
+
+        ## Rule 110 formula: (C + R + (C * R) + (L * C * R)) mod 2
+        mul(C(R(cr
+        mul(L(cr(lcr
+        add(C(R(sum1
+        add(sum1(cr(sum2
+        add(sum2(lcr(total
+        mod(total(2(next_val
+
+        ## Convert 0.0 / 1.0 to 0 / 1 and append
+        vardef(clean_val(0
+        if=(next_val(1.0(is_alive
+            vardef(clean_val(1
+        end(
+        ali(next_tape(clean_val
+
+        add(idx(1(idx
+    end(
+
+    ## Copy next_tape back into tape
+    mli(tape
+    vardef(idx(0.0
+    frvr(
+        if=(idx(width(done_copy
+            brk(
+        end(
+        gli(next_tape(idx(tmp
+        ali(tape(tmp
+        add(idx(1(idx
+    end(
+
+    add(g(1(g
+end(

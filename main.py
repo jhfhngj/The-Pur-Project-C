@@ -9,8 +9,7 @@ import pickle
 trying = False
 def s(text: str):
     return text.split("(")
-global rufc
-rufc = False
+
 var = {}
 var["pi"] = cmath.pi
 funcs = {}
@@ -34,18 +33,14 @@ def find_matching_end(code, start):
     return len(code)
 
 def read(code):
-    global rufc
     global trying
-    rufc = False
     codeo = list(code)
     code = []
     for line in codeo:
         code.append(line.strip())
     out = ""
-    typel = ""
+    stack = []
     i = 0
-    loop_start = None
-    break_loop = False
     while i < len(code):
         line = str(code[i])
         end = find_matching_end(code, i)
@@ -75,14 +70,14 @@ def read(code):
                         rd.append(line.rstrip())
                     read(rd)
         elif s(line)[0] == "uselib":
-                if dirlibs.count(s(line)[1]) > 0:
-                    if os.path.exists(f"{s(line)[1]}/{s(line)[2]}"):
-                        with open(f"{s(line)[1]}/{s(line)[2]}") as f:
-                            r = f.readlines()
-                            rd = []
-                            for line in r:
-                                rd.append(line.rstrip())
-                            read(rd)
+            if dirlibs.count(s(line)[1]) > 0:
+                if os.path.exists(f"{s(line)[1]}/{s(line)[2]}"):
+                    with open(f"{s(line)[1]}/{s(line)[2]}") as f:
+                        r = f.readlines()
+                        rd = []
+                        for line in r:
+                            rd.append(line.rstrip())
+                        read(rd)
         elif s(line)[0] == "if!=":
             if var.get(s(line)[1]) == None:
                 v1 = "str"
@@ -93,28 +88,18 @@ def read(code):
             else:
                 v2 = "var"
             if v1 == "str" and v2 == "str":
-                if s(line)[1] != s(line)[2]:
-                    out = "True"
-                else:
-                    out = "False"
+                out = "True" if s(line)[1] != s(line)[2] else "False"
             if v1 == "var" and v2 == "var":
-                if var.get(s(line)[1]) != var.get(s(line)[2]):
-                    out = "True"
-                else:
-                    out = "False"
+                out = "True" if var.get(s(line)[1]) != var.get(s(line)[2]) else "False"
             if v1 == "str" and v2 == "var":
-                if s(line)[1] != var.get(s(line)[1]):
-                    out = "True"
-                else:
-                    out = "False"
+                out = "True" if s(line)[1] != var.get(s(line)[2]) else "False"
             if v1 == "var" and v2 == "str":
-                if var.get(s(line)[1]) != s(line)[2]:
-                    out = "True"
-                else:
-                    out = "False"
+                out = "True" if var.get(s(line)[1]) != s(line)[2] else "False"
             var.update({s(line)[3]: out})
             if out == "False":
                 i = end
+            else:
+                stack.append(("if", i))
         elif s(line)[0] == "if=":
             if var.get(s(line)[1]) == None:
                 v1 = "str"
@@ -125,60 +110,40 @@ def read(code):
             else:
                 v2 = "var"
             if v1 == "str" and v2 == "str":
-                if s(line)[1] == s(line)[2]:
-                    out = "True"
-                else:
-                    out = "False"
+                out = "True" if s(line)[1] == s(line)[2] else "False"
             if v1 == "var" and v2 == "var":
-                if var.get(s(line)[1]) == var.get(s(line)[2]):
-                    out = "True"
-                else:
-                    out = "False"
+                out = "True" if var.get(s(line)[1]) == var.get(s(line)[2]) else "False"
             if v1 == "str" and v2 == "var":
-                if s(line)[1] == var.get(s(line)[1]):
-                    out = "True"
-                else:
-                    out = "False"
+                out = "True" if s(line)[1] == var.get(s(line)[2]) else "False"
             if v1 == "var" and v2 == "str":
-                if var.get(s(line)[1]) == s(line)[2]:
-                    out = "True"
-                else:
-                    out = "False"
+                out = "True" if var.get(s(line)[1]) == s(line)[2] else "False"
             var.update({s(line)[3]: out})
             if out == "False":
                 i = end
+            else:
+                stack.append(("if", i))
         elif s(line)[0] == "frvr":
-            start = i
-            loop_start = i
-            typel = "loopf"
-        # elif s(line)[0] == "rpt":
-        #     start = i
-        #     typel = "loopr"
-        #     times = s(line)[1]
+            stack.append(("loopf", i))
         elif s(line)[0] == "brk":
-            typel = "brk"
-            break_loop = True
+            while stack and stack[-1][0] != "loopf":
+                stack.pop()
+            if stack:
+                _, loop_start = stack.pop()
+                i = find_matching_end(code, loop_start)
         elif s(line)[0] == "end":
-            end = i
-            if break_loop and loop_start is not None:
-                i = find_matching_end(code, loop_start) + 1
-                break_loop = False
-                typel = ""
-                continue
-            if typel == 'loopf':
-                i = start
-                continue
-            if rufc == True:
-                i = gt + 1
-                rufc = False
-                continue
-            if typel == 'brk':
-                start = i+1
-                continue
-            if trying:
-                trying = False
-                continue
-            
+            if stack:
+                kind, target = stack.pop()
+                if kind == "loopf":
+                    stack.append(("loopf", target))
+                    i = target + 1
+                    continue
+                elif kind == "func":
+                    i = target + 1
+                    continue
+                elif kind == "try":
+                    trying = False
+                elif kind == "if":
+                    pass
         elif s(line)[0] == "runpy":
             os.system(f"python3 {s(line)[1]}")
         elif line.startswith("##"):
@@ -187,13 +152,14 @@ def read(code):
             pass
         elif s(line)[0] == "func":
             funcs[s(line)[1]] = (i, end)
+            i = end
         elif s(line)[0] == "rfunc":
             if funcs.get(s(line)[1]) != None:
-                gt = i
+                stack.append(("func", i))
                 i = funcs.get(s(line)[1])[0] + 1
-                rufc = True
+                continue
             else:
-                print("No such function:",s(line)[1])
+                print("No such function:", s(line)[1])
         elif s(line)[0] == "vardef":
             var[s(line)[1]] = s(line)[2]
         elif s(line)[0] == "rvar":
@@ -201,16 +167,14 @@ def read(code):
                 var.pop(s(line)[1])
             except:
                 if not trying:
-                    print("KeydelError in line",str(line))
+                    print("KeydelError in line", str(line))
                     quit(2)
-                else:
-                    pass
         elif s(line)[0] == "rmfunc":
             try:
                 funcs.pop(s(line)[1])
             except:
                 if not trying:
-                    print("KeydelError in line",str(line))
+                    print("KeydelError in line", str(line))
                     quit(2)
         elif s(line)[0] == "quit":
             print(s(line)[1])
@@ -262,7 +226,6 @@ def read(code):
                 if not trying:
                     print("ComplexMathICanterror in line", str(line))
                     quit(2)
-                    print("What? You broke the laws of Pythonics with this one.")
         elif s(line)[0] == "abs":
             try:
                 op1 = var.get(s(line)[1], s(line)[1])
@@ -310,13 +273,14 @@ def read(code):
             print(s(line)[1:])
         elif s(line)[0] == "try":
             trying = True
+            stack.append(("try", i))
         elif s(line)[0] == "len":
             try:
                 op = var.get(s(line)[1], s(line)[1])
                 var[s(line)[2]] = len(op)
             except:
                 if not trying:
-                    print("LengthError in line:",str(line))
+                    print("LengthError in line:", str(line))
                     quit(2)
         elif s(line)[0] == "choice":
             try:
@@ -324,47 +288,45 @@ def read(code):
                 var[s(line)[2]] = random.choice(op)
             except:
                 if not trying:
-                    print("RandomError in line:",str(line))
+                    print("RandomError in line:", str(line))
                     quit(2)
         elif s(line)[0] == "mli":
             try:
-                # Make list
                 lists[s(line)[1]] = []
             except:
                 if not trying:
-                    print("ListError in line:",str(line))
+                    print("ListError in line:", str(line))
                     quit(2)
         elif s(line)[0] == "gli":
-            # Get from list and set to var
             try:
-                var[s(line)[3]] = lists[s(line)[1]][int(s(line)[2])]
+                idx = int(float(var.get(s(line)[2], s(line)[2])))
+                var[s(line)[3]] = lists[s(line)[1]][idx]
             except:
                 if not trying:
-                    print("ListError in line:",str(line))
+                    print("ListError in line:", str(line))
                     quit(2)
         elif s(line)[0] == "ali":
-            # Append to list
             try:
-                lists[s(line)[1]].append(s(line)[2])
+                val = var.get(s(line)[2], s(line)[2])
+                lists[s(line)[1]].append(val)
             except:
                 if not trying:
-                    print("ListError in line:",str(line))
+                    print("ListError in line:", str(line))
                     quit(2)
         elif s(line)[0] == "pli":
-            # Pop w/o index from list
             try:
                 var[s(line)[2]] = lists[s(line)[1]].pop()
             except:
                 if not trying:
-                    print("ListError in line:",str(line))
+                    print("ListError in line:", str(line))
                     quit(2)
         elif s(line)[0] == "pil":
-            # Pop with index from list
             try:
-                var[s(line)[2]] = lists[s(line)[1]].pop(s(line)[3])
+                idx = int(float(var.get(s(line)[3], s(line)[3])))
+                var[s(line)[2]] = lists[s(line)[1]].pop(idx)
             except:
                 if not trying:
-                    print("ListError in line:",str(line))
+                    print("ListError in line:", str(line))
                     quit(2)
         elif s(line)[0] == "mod":
             try:
@@ -378,10 +340,10 @@ def read(code):
         elif s(line)[0] == "wtl":
             try:
                 with open(str(var.get(s(line)[1])), "wb") as f:
-                    pickle.dump(s(line)[2],f)
+                    pickle.dump(s(line)[2], f)
             except:
                 if not trying:
-                    print("FileError in line",str(line))
+                    print("FileError in line", str(line))
                     quit(2)
         elif s(line)[0] == "rfl":
             try:
@@ -389,21 +351,22 @@ def read(code):
                     var[s(line)[2]] = pickle.load(f)
             except Exception as e:
                 if not trying:
-                    print("FileError in line",str(line))
+                    print("FileError in line", str(line))
                     quit(2)
         else:
-            print("Err in line",str(i)+": Unsupported","'"+str(line)+"'")
+            print("Err in line", str(i) + ": Unsupported", "'" + str(line) + "'")
             quit(1)
         i += 1
-        
+
 def rfl(file):
     rode = []
-    with open(file,"r") as f:
+    with open(file, "r") as f:
         reads = f.readlines()
     for one in reads:
         one = one.rstrip()
         rode.append(one)
     read(rode)
+
 if len(sys.argv) > 1:
     rfl(sys.argv[1])
     input("Press Enter to continue . . . ")
